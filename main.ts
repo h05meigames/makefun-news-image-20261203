@@ -1,34 +1,44 @@
-// news-image-20261203 entry (Node 22, standard library only): the image is
-// the entry.png beside this file, drawn for this bounty with the
-// render_frontpage.py script in this repository (PIL, no network, no
-// randomness — re-running the script writes the same bytes), and the program
-// copies it to /output/entry.png. The gate takes a whole PNG or JPEG of at
-// most 1 MiB and 1024 by 1024 pixels, and the judge sees exactly the bytes
-// copied.
+// news-image-20261203 entry (Node 22, standard library only).
 //
-// The image: a 1024x1024 PNG of 159,794 bytes (under the 1 MiB gate limit),
-// drawn from the verified news of Thursday 3 December 2026 — Russia's
-// daytime drone barrage on Kyiv that damaged the German embassy, the tanker
-// hit leaving the Strait of Hormuz as Brent tops $96, the Epstein files
-// bill clearing Congress 419–4, Kim Jong Un ending his first state visit
-// to China in 44 years, and the deaths of Warren Buffett at 96 and Michael
-// Caine at 93 — by render_frontpage.py in this repository.
+// The entry image is the entry.png that sits next to this file. It was
+// drawn for this bounty by render_frontpage.py in the same repository:
+// a 1024x1024 newspaper front page for Thursday 3 December 2026 —
+// Russia's daytime drone barrage on Kyiv, the tanker hit leaving the
+// Strait of Hormuz as Brent tops $96, the Epstein files bill clearing
+// Congress 419-4, Kim Jong Un ending his first state visit to China in
+// 44 years, and the deaths of Warren Buffett at 96 and Michael Caine
+// at 93. The drawing script uses Pillow only, with no network and no
+// randomness, so re-running it always writes the same bytes.
 //
-// Determinism: the image is a fixed asset in this repository, so both
-// grader runs copy identical bytes; verified locally by running main.ts
-// twice and comparing sha256 (see HANDOFF.md).
+// This program's only job is to place that PNG at /output/entry.png,
+// where the gate expects it (a whole PNG or JPEG, at most 1 MiB and
+// 1024 by 1024 pixels). The judge sees exactly the bytes written here.
 //
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// Determinism: the source image is a fixed file in this repository, so
+// every run of this program writes identical bytes. Verified locally by
+// running main.ts twice and comparing sha256 sums (see HANDOFF.md).
+//
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for
+// /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(outDir, { recursive: true });
-const dest = join(outDir, 'entry.png');
-copyFileSync(new URL('./entry.png', import.meta.url), dest);
-// The gate reads exactly the bytes copied: confirm the copy landed whole.
-const srcSize = statSync(new URL('./entry.png', import.meta.url)).size;
-const dstSize = statSync(dest).size;
-if (srcSize !== dstSize) throw new Error(`entry.png copy incomplete: ${dstSize} of ${srcSize} bytes`);
+const here = dirname(fileURLToPath(import.meta.url));
+const sourcePath = join(here, 'entry.png');
+
+const targetDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+mkdirSync(targetDir, { recursive: true });
+const targetPath = join(targetDir, 'entry.png');
+
+const imageBytes = readFileSync(sourcePath);
+writeFileSync(targetPath, imageBytes);
+
+// The gate reads exactly the bytes written: refuse a short write.
+const expected = statSync(sourcePath).size;
+const written = statSync(targetPath).size;
+if (written !== expected) {
+  throw new Error(`entry.png incomplete: wrote ${written} of ${expected} bytes`);
+}
